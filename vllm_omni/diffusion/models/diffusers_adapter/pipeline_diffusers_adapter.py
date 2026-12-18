@@ -178,20 +178,19 @@ class DiffusersAdapterPipeline(nn.Module, DiffusionPipelineProfilerMixin):
         elif strategy is OffloadStrategy.MODEL_LEVEL:
             self._pipeline.enable_model_cpu_offload()
 
-        # VAE slicing and tiling: try-catch because not all models have VAE
-        if self.od_config.vae_use_slicing:
+        # VAE slicing and tiling: try-catch because not all models have VAE. Newer Diffusers
+        # pipelines dropped enable_vae_* and leave these switches on the VAE itself.
+        for enabled, name in ((self.od_config.vae_use_slicing, "slicing"), (self.od_config.vae_use_tiling, "tiling")):
+            if not enabled:
+                continue
             try:
-                self._pipeline.enable_vae_slicing()
+                enable = getattr(self._pipeline, f"enable_vae_{name}", None)
+                if enable is None:
+                    enable = getattr(self._pipeline.vae, f"enable_{name}")
+                enable()
             except Exception as e:
                 logger.warning(
-                    f"Failed to enable VAE slicing for diffusers pipeline {self._pipeline.__class__.__name__}: {e}"
-                )
-        if self.od_config.vae_use_tiling:
-            try:
-                self._pipeline.enable_vae_tiling()
-            except Exception as e:
-                logger.warning(
-                    f"Failed to enable VAE tiling for diffusers pipeline {self._pipeline.__class__.__name__}: {e}"
+                    f"Failed to enable VAE {name} for diffusers pipeline {self._pipeline.__class__.__name__}: {e}"
                 )
 
         # Attention backend
