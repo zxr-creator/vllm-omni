@@ -40,6 +40,7 @@ from vllm_omni.diffusion.offloader.config import (
     resolve_offload_strategy,
 )
 from vllm_omni.diffusion.profiler.diffusion_pipeline_profiler import DiffusionPipelineProfilerMixin
+from vllm_omni.diffusion.request import OmniDiffusionRequest
 from vllm_omni.diffusion.worker.request_batch import DiffusionRequestBatch
 from vllm_omni.inputs.data import OmniPromptType, OmniTextPrompt
 from vllm_omni.platforms import current_omni_platform
@@ -258,11 +259,11 @@ class DiffusersAdapterPipeline(nn.Module, DiffusionPipelineProfilerMixin):
         kwargs = self._build_call_kwargs(req)
         logger.debug(f"Calling diffusers pipeline with kwargs: {kwargs}")
 
-        scope = (
-            self._hunyuan_sparsp.caption_validation_scope(kwargs)
-            if self._sparsp_role == "hunyuan_video.video_joint"
-            else nullcontext()
-        )
+        scope = nullcontext()
+        if self._sparsp_role == "hunyuan_video.video_joint":
+            if all(OmniDiffusionRequest.is_dummy_run_request_id(rid) for rid in req.request_ids):
+                self._hunyuan_sparsp.fill_warmup_caption(kwargs)
+            scope = self._hunyuan_sparsp.caption_validation_scope(kwargs)
         with torch.inference_mode(), scope:
             output = self._pipeline(**kwargs)  # pyright: ignore[reportCallIssue]
 

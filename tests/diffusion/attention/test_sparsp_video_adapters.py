@@ -163,3 +163,10 @@ def _check_cpu_rank(rank, rendezvous):
 
 def test_video_adapters_match_unsharded_diffusers(tmp_path):
     mp.spawn(_check_cpu_rank, args=((tmp_path / "gloo").as_uri(),), nprocs=2)
+
+
+@pytest.mark.parametrize("budget", [None, 128])
+def test_hunyuan_warmup_caption_fills_the_budget(budget):
+    kwargs = {"prompt": "dummy run", "max_sequence_length": budget}
+    hunyuan_sparsp.HunyuanSparSPAdapter.fill_warmup_caption(kwargs)
+    assert kwargs["prompt"].split() == ["dummy"] * (budget or 256)

@@ -98,6 +98,12 @@ class HunyuanSparSPAdapter:
         transformer.proj_out.register_forward_hook(self.gather)
         transformer.register_forward_hook(self.restore, always_call=True)
 
+    @staticmethod
+    def fill_warmup_caption(kwargs):
+        # The startup warmup prompt is shorter than the caption budget, which prepare rejects.
+        # Repeat one word past the budget so the truncated caption is fully valid.
+        kwargs["prompt"] = " dummy" * (kwargs.get("max_sequence_length") or 256)
+
     @contextmanager
     def caption_validation_scope(self, kwargs):
         # Diffusers reuses its internally encoded positive and negative masks
